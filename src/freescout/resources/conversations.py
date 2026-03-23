@@ -131,12 +131,14 @@ class ConversationsResource(BaseResource):
         conversation_id: int,
         *,
         embed: str | None = "threads",
+        clean_body: bool = False,
     ) -> Conversation:
         """Get a single conversation by ID.
 
         Args:
             conversation_id: The conversation ID.
             embed: Embed related resources (e.g., "threads").
+            clean_body: If True, strip quoted email history from thread bodies.
 
         Returns:
             Conversation object.
@@ -146,7 +148,15 @@ class ConversationsResource(BaseResource):
             params["embed"] = embed
 
         result = self._transport.get(f"conversations/{conversation_id}", params=params)
-        return Conversation.model_validate(result)
+        conversation = Conversation.model_validate(result)
+        
+        if clean_body and conversation.embedded and conversation.embedded.threads:
+            from freescout.utils import clean_thread_body
+            for thread in conversation.embedded.threads:
+                if thread.body:
+                    thread.body = clean_thread_body(thread.body, strip_quotes=True)
+        
+        return conversation
 
     def create(
         self,
