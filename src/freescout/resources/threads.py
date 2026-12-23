@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from freescout.enums import ConversationStatus, ThreadState, ThreadType
@@ -82,3 +83,15 @@ class ThreadsResource(BaseResource):
 
         result = self._transport.post(f"conversations/{conversation_id}/threads", data=data)
         return result["id"] if result else 0
+
+    def download_attachment(self, url: str, destination: str | Path) -> Path:
+        """Download a thread attachment to disk.
+
+        Args:
+            url: The attachment's ``file_url``.
+            destination: Path of the file to write.
+
+        Returns:
+            Path of the written file.
+        """
+        return self._transport.download(url, destination)

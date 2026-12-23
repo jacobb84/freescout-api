@@ -156,6 +156,15 @@ thread_id = client.threads.create(
 )
 ```
 
+#### Downloading attachments
+
+```python
+conversation = client.conversations.get(123, embed="threads")
+for thread in conversation.embedded.threads:
+    for attachment in thread.embedded.attachments if thread.embedded else []:
+        client.threads.download_attachment(attachment.file_url, f"./{attachment.id}")
+```
+
 ### Customers
 
 ```python

@@ -49,7 +49,8 @@ def clean_thread_body(html: str, strip_quotes: bool = True) -> str:
     
     Args:
         html: HTML body content from a thread.
-        strip_quotes: If True, remove quoted email history.
+        strip_quotes: If True, remove quoted email history, unless that would
+            leave no text at all.
         
     Returns:
         Cleaned content (still HTML).
@@ -60,5 +61,8 @@ def clean_thread_body(html: str, strip_quotes: bool = True) -> str:
     result = html
     if strip_quotes:
         result = strip_email_quotes(result)
+        # A forwarded email can be nothing but "quoted" text: keep it whole.
+        if not re.sub(r"<[^>]+>|&nbsp;|\s", "", result):
+            result = html
     
     return result.strip()

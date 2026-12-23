@@ -69,6 +69,7 @@ class ValidationError(FreeScoutError):
         status_code: int | None = None,
         response_data: dict[str, Any] | None = None,
         errors: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
     ) -> None:
         """Initialize ValidationError.
 
@@ -77,8 +78,9 @@ class ValidationError(FreeScoutError):
             status_code: HTTP status code from the API response.
             response_data: Raw response data from the API.
             errors: List of validation error details.
+            **kwargs: Request and response details passed to FreeScoutError.
         """
-        super().__init__(message, status_code, response_data)
+        super().__init__(message, status_code, response_data, **kwargs)
         self.errors = errors or []
 
 

@@ -2,7 +2,9 @@
 
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -316,6 +318,42 @@ class Transport:
             timeout=self.timeout,
         )
         return handle_response(response)
+
+    def download(self, url: str, destination: str | Path) -> Path:
+        """Download a file, such as a thread attachment, to disk.
+
+        Attachment URLs carry their own access token, so the API key is
+        deliberately not sent: the URL may point at another host.
+
+        Args:
+            url: Absolute URL of the file.
+            destination: Path of the file to write.
+
+        Returns:
+            Path of the written file.
+
+        Raises:
+            AuthenticationError: If the server redirects to its login page.
+        """
+        path = Path(destination)
+        with self.session.get(
+            url,
+            headers={"User-Agent": f"freescout-api-python/{__version__}"},
+            timeout=self.timeout,
+            stream=True,
+        ) as response:
+            if response.status_code != 200:
+                handle_response(response)
+                raise FreeScoutError(
+                    f"Unexpected status {response.status_code} downloading attachment",
+                    status_code=response.status_code,
+                )
+            if response.history and urlsplit(response.url).path.rstrip("/").endswith("/login"):
+                raise AuthenticationError("Attachment URL redirected to the login page")
+            with path.open("wb") as file:
+                for chunk in response.iter_content(chunk_size=65536):
+                    file.write(chunk)
+        return path
 
     def paginate(
         self,

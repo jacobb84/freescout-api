@@ -1,9 +1,11 @@
 """Tests for the Threads resource."""
 
+import pytest
 import responses
 
 from freescout import FreeScoutClient
 from freescout.enums import ConversationStatus, ThreadType
+from freescout.exceptions import AuthenticationError, NotFoundError
 
 
 class TestThreadsCreate:
@@ -124,3 +126,32 @@ class TestThreadsCreate:
         )
 
         assert thread_id == 46
+
+
+class TestDownloadAttachment:
+    """Tests for downloading attachments."""
+
+    URL = "https://support.example.com/storage/attachment/1/2/3/shot.png?id=9&token=abc"
+
+    def test_writes_file_without_sending_api_key(self, client, mocked_responses, tmp_path):
+        mocked_responses.add("GET", self.URL, body=b"\x89PNG", status=200)
+
+        path = client.threads.download_attachment(self.URL, tmp_path / "shot.png")
+
+        assert path.read_bytes() == b"\x89PNG"
+        assert "X-FreeScout-API-Key" not in mocked_responses.calls[0].request.headers
+
+    def test_login_redirect_raises(self, client, mocked_responses, tmp_path):
+        login = "https://support.example.com/login"
+        mocked_responses.add("GET", self.URL, status=302, headers={"Location": login})
+        mocked_responses.add("GET", login, body="<html>", status=200)
+
+        with pytest.raises(AuthenticationError):
+            client.threads.download_attachment(self.URL, tmp_path / "shot.png")
+        assert not (tmp_path / "shot.png").exists()
+
+    def test_missing_file_raises(self, client, mocked_responses, tmp_path):
+        mocked_responses.add("GET", self.URL, status=404)
+
+        with pytest.raises(NotFoundError):
+            client.threads.download_attachment(self.URL, tmp_path / "shot.png")
